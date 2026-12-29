@@ -264,7 +264,7 @@ const start=()=>{
   to.set(goal);setA(from);setB(to);K=0;rate=sec};
  const morph=k=>{if(k===now&&!cloud)return;cloud=false;travel(shapes[k],1.7);now=k;wait=5;lines.forEach((l,i)=>l.classList.toggle('dim',k>0&&i!==k-1))};
  lines.forEach((l,i)=>{const pick=()=>{if(now!==i+1){morph(i+1)}};l.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){held=true;pick()}});l.addEventListener('pointerleave',()=>{held=false;wait=3});l.addEventListener('click',pick)});
- home.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;mx=e.clientX;my=e.clientY-c.getBoundingClientRect().top;tx=mx/w-.5;ty=my/h-.5});
+ home.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;home.style.cursor=bus.onLetter?.(e)?'pointer':'';mx=e.clientX;my=e.clientY-c.getBoundingClientRect().top;tx=mx/w-.5;ty=my/h-.5});
  home.addEventListener('pointerleave',()=>{mx=my=-999;tx=ty=0});
  home.addEventListener('click',e=>{if(e.target.closest('a,h1 span'))return;sx=e.clientX;sy=e.clientY-c.getBoundingClientRect().top;sr=0;sp=1});
  const dust=new Float32Array(N*3);for(let i=0;i<N;i++)dust.set(ball(1.5+R()*1.9),i*3);
@@ -366,16 +366,18 @@ const build=()=>{
   /* lock: a heavy clunk with a ring of metal, then the hum settles */
   const k=t-LOCK;let hit=0;if(k>0)hit=sin(62*k+2.2*(1-Math.exp(-k*45)))*Math.exp(-k/.12)*1.1+n*Math.exp(-k/.006)*.5+(sin(1183*k)*.2+sin(1871*k)*.14+sin(2759*k)*.1)*Math.exp(-k/.07)+(sin(110*k)+.4*sin(220*k))*Math.exp(-k/.35)*.16*lim(k/.05);
   return servo+hiss+whine+rumble+hit})};
-const play=(b,vol,from=0)=>{const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;g.gain.value=vol;s.connect(g).connect(out);s.start(0,from)};
-const done=()=>{powered=true;hint.style.visibility='hidden'};
+/* pressing again part-way fades the old sound out before the new one starts */
+let now=null;
+const play=from=>{const t=ctx.currentTime;if(now){now.g.gain.setTargetAtTime(0,t,.012);now.s.stop(t+.08)}const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=power;g.gain.value=.5;s.connect(g).connect(out);s.start(0,from);now={s,g};s.onended=()=>{if(now?.s===s)now=null}};
 /* most browsers keep a page silent until its visitor presses something. Where sound is allowed at once, it plays with the first assembly */
 try{build()}catch{}
-bus.start=()=>{if(ctx?.state==='running'){done();play(power,.5,.5)}else if(ctx)hint.style.visibility='visible'};
-/* otherwise the first press on the opening screen takes the letter apart and powers it up. Scrolling is always silent */
+bus.start=()=>{if(!ctx)return;hint.style.visibility='visible';if(ctx.state==='running'){powered=true;play(.5)}};
+/* every press on the letter takes it apart and powers it up again. Until it has played once, a press anywhere on the opening screen does too */
+bus.onLetter=e=>{const m=bus.mark;return!!m&&Math.max(Math.abs(e.clientX-m[0]),Math.abs(e.clientY-m[1]))<m[2]*.52};
 addEventListener('click',e=>{
- if(powered||!ctx||!bus.power||!e.target.closest('#home')||e.target.closest('a'))return;
- e.stopPropagation();done();
- const fire=()=>{bus.power();play(power,.5)};
+ if(!ctx||!bus.power||!e.target.closest('#home')||e.target.closest('a')||powered&&(e.target.closest('h1 span')||!bus.onLetter(e)))return;
+ e.stopPropagation();powered=true;
+ const fire=()=>{bus.power();play(0)};
  if(ctx.state==='running')fire();else ctx.resume().then(fire,bus.power)},true);
 }
 {
